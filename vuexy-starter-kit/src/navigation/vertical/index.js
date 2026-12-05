@@ -116,6 +116,20 @@ export default [
     ],
   },
   {
+    title: '品保操作',
+    icon: 'ActivityIcon',
+    action: 'set',
+    resource: 'QA',
+    children: [
+      {
+        title: '資料上傳',
+        route: 'data-management',
+        action: 'set',
+        resource: 'QA',
+      },
+    ],
+  },
+  {
     title: '系統管理',
     icon: 'SettingsIcon',
     action: 'set',
@@ -202,12 +216,6 @@ export default [
       {
         title: '資料檢核設定',
         route: 'audit-config',
-        action: 'set',
-        resource: 'SystemSettings',
-      },
-      {
-        title: '資料上傳',
-        route: 'data-management',
         action: 'set',
         resource: 'SystemSettings',
       },

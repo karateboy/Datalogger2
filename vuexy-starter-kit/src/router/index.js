@@ -524,7 +524,7 @@ const router = new VueRouter({
         pageTitle: '資料上傳',
         breadcrumb: [
           {
-            text: '系統管理',
+            text: '品保操作',
             active: true,
           },
           {

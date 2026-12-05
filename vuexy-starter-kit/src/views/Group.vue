@@ -148,6 +148,13 @@ export default Vue.extend({
         },
       },
       {
+        text: '品保操作',
+        value: {
+          action: 'set',
+          subject: 'QA',
+        },
+      },
+      {
         text: '系統管理',
         value: {
           action: 'set',

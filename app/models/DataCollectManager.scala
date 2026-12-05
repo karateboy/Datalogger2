@@ -414,6 +414,7 @@ object DataCollectManager {
   }
 
   private def calculateMinAvgMap(mtList: Seq[String],
+                                 notActivatedMonitorTypes:Seq[String],
                                  mtStatusMap: mutable.Map[String, mutable.Map[String, ListBuffer[(DateTime, Double)]]],
                                  monitorTypeDB: MonitorTypeDB,
                                  monitorStatusDB: MonitorStatusDB)
@@ -421,8 +422,12 @@ object DataCollectManager {
     //For data loss mt, fill in data loss record
     mtList.foreach(mt => {
       val statusMap = mtStatusMap.getOrElseUpdate(mt, mutable.Map.empty[String, ListBuffer[(DateTime, Double)]])
-      if (statusMap.isEmpty)
-        statusMap.update(MonitorStatus.DataLost, ListBuffer.empty)
+      if (statusMap.isEmpty) {
+        if(notActivatedMonitorTypes.contains(mt))
+          statusMap.update(MonitorStatus.NotActivated, ListBuffer.empty)
+        else
+          statusMap.update(MonitorStatus.DataLost, ListBuffer.empty)
+      }
     })
 
     // Generate MtRecord by status priority
@@ -1112,8 +1117,18 @@ class DataCollectManager @Inject()(config: Configuration,
         if (LoggerConfig.config.storeSecondData)
           flushSecData(msStatusMapNoRedundant)
 
+        // Not activated List
+        val notActivatedMonitorTypes = ListBuffer.empty[String]
+        for {mt <- monitorTypeOp.measuringList
+             measuringList <- monitorTypeOp.map(mt).measuringBy
+             }{
+          if (measuringList.forall(inst => !instrumentMap.contains(inst)))
+            notActivatedMonitorTypes.append(mt)
+        }
+
         val rawMtRecords = calculateMinAvgMap(
           monitorTypeOp.nonCalculatedMeasuringList,
+          notActivatedMonitorTypes,
           msStatusMapNoRedundant,
           monitorTypeOp,
           monitorStatusDB)(calibrationMap, current.minusMinutes(1)).toList
