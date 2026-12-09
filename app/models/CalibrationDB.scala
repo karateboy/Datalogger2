@@ -111,15 +111,13 @@ case class Calibration(monitor: Option[String],
 
   def updateStatus(mtCase: MonitorType): Calibration = {
     zero_success =
-      for (law <- mtCase.zd_law) yield {
-        val zeroValue = zero_val.getOrElse(Double.MaxValue)
+      for (law <- mtCase.zd_law;zeroValue <- zero_val) yield {
         val diff = math.abs(zeroValue - 0)
         diff < law
       }
 
     span_success =
-      for (devLaw <- mtCase.span_dev_law; span <- span_std) yield {
-        val spanValue = span_val.getOrElse(Double.MaxValue)
+      for (devLaw <- mtCase.span_dev_law; spanValue <- span_val;span <- span_std) yield {
         val dev = math.abs((spanValue - span) / span)
         dev * 100 < devLaw
       }
