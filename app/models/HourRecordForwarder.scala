@@ -9,6 +9,7 @@ import play.api.libs.ws.WSClient
 
 import javax.inject._
 import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.duration.{FiniteDuration, MINUTES}
 
 object HourRecordForwarder {
   trait Factory {
@@ -20,10 +21,16 @@ object HourRecordForwarder {
 
   implicit val write1: OWrites[TsmcMtRecord] = Json.writes[TsmcMtRecord]
   implicit val write: OWrites[TsmcRecordList] = Json.writes[TsmcRecordList]
+
+
+  import com.github.nscala_time.time.Imports._
+  case class ForwardMonitorHourRecord(monitor:String, start: DateTime, end: DateTime)
 }
 
 class HourRecordForwarder @Inject()(ws: WSClient, recordOp: RecordDB)
                                    (@Assisted("server") server: String, @Assisted("monitors") monitors: Seq[String]) extends Actor {
+  import HourRecordForwarder._
+
   val logger: Logger = Logger(this.getClass)
   logger.info(s"HourRecordForwarder created with server=$server monitor=${monitors.mkString(",")}")
 
@@ -116,7 +123,12 @@ class HourRecordForwarder @Inject()(ws: WSClient, recordOp: RecordDB)
       for (chunk <- record.grouped(24)) {
         val url = s"http://$server/HourRecord/$monitor"
         val f = ws.url(url).put(Json.toJson(chunk.filter(_.mtDataList.nonEmpty)))
-        f.failed.foreach(errorHandler)
+        f.failed.foreach(ex=>{
+          ModelHelper.logException(ex)
+          val chunkStart = new DateTime(chunk.head._id.time)
+          val chunkEnd = new DateTime(chunk.last._id.time).plusHours(1)
+          context.system.scheduler.scheduleOnce(FiniteDuration(10, MINUTES), self, ForwardMonitorHourRecord(monitor, chunkStart, chunkEnd))
+        })
       }
     }
   }
@@ -132,8 +144,11 @@ class HourRecordForwarder @Inject()(ws: WSClient, recordOp: RecordDB)
 
 
     case ForwardHourRecord(start, end) =>
-      monitors.foreach(monitor=>{
-        uploadRecord(monitor, start, end)
-      })
+      monitors.foreach(monitor=>
+        self ! ForwardMonitorHourRecord(monitor, start, end)
+      )
+
+    case ForwardMonitorHourRecord(monitor, start, end)=>
+      uploadRecord(monitor, start, end)
   }
 }
