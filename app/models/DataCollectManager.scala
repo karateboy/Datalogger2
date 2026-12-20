@@ -204,7 +204,7 @@ object DataCollectManager {
           case MonitorType.WD10 =>
             mtRecords.flatMap(getter(_)).take(10)
           case _ =>
-            if(LoggerConfig.config.negativeRaw)
+            if (LoggerConfig.config.negativeRaw)
               mtRecords.flatMap(getter(_))
             else
               mtRecords.flatMap(getter(_)).map(v => if (v < 0) 0 else v)
@@ -414,7 +414,7 @@ object DataCollectManager {
   }
 
   private def calculateMinAvgMap(mtList: Seq[String],
-                                 notActivatedMonitorTypes:Seq[String],
+                                 mtNoDataStaeMap: mutable.Map[String, String],
                                  mtStatusMap: mutable.Map[String, mutable.Map[String, ListBuffer[(DateTime, Double)]]],
                                  monitorTypeDB: MonitorTypeDB,
                                  monitorStatusDB: MonitorStatusDB)
@@ -423,8 +423,8 @@ object DataCollectManager {
     mtList.foreach(mt => {
       val statusMap = mtStatusMap.getOrElseUpdate(mt, mutable.Map.empty[String, ListBuffer[(DateTime, Double)]])
       if (statusMap.isEmpty) {
-        if(notActivatedMonitorTypes.contains(mt))
-          statusMap.update(MonitorStatus.NotActivated, ListBuffer.empty)
+        if (mtNoDataStaeMap.contains(mt))
+          statusMap.update(mtNoDataStaeMap(mt), ListBuffer.empty)
         else
           statusMap.update(MonitorStatus.DataLost, ListBuffer.empty)
       }
@@ -603,6 +603,8 @@ object DataCollectManager {
 
   case class CalibrationType(auto: Boolean, zero: Boolean)
 
+  case class ReaderInfo(name: String = "", path: String = "", setting: String = "")
+
   private case class ToggleTargetDO(instId: String, bit: Int, seconds: Int)
 
   private case class IsTargetConnected(instId: String)
@@ -636,8 +638,6 @@ object DataCollectManager {
   private case object ReloadAlarmRule
 
   private case object UpdateHourAccumulatedRain
-
-  case class ReaderInfo(name:String="", path:String="", setting:String="")
 
 }
 
@@ -1117,18 +1117,27 @@ class DataCollectManager @Inject()(config: Configuration,
         if (LoggerConfig.config.storeSecondData)
           flushSecData(msStatusMapNoRedundant)
 
+        val instruments = instrumentOp.getInstrumentList()
+        val instStateMap = instruments.map(inst => inst._id -> inst.state).toMap
+        val mtNoDataStaeMap = mutable.Map.empty[String, String]
         // Not activated List
-        val notActivatedMonitorTypes = ListBuffer.empty[String]
         for {mt <- monitorTypeOp.measuringList
              measuringList <- monitorTypeOp.map(mt).measuringBy
-             }{
-          if (measuringList.forall(inst => !instrumentMap.contains(inst)))
-            notActivatedMonitorTypes.append(mt)
+             } {
+          if (measuringList.forall(inst => !instrumentMap.contains(inst))) {
+            mtNoDataStaeMap.update(mt, MonitorStatus.NotActivated)
+          } else {
+            val measuringStates = measuringList.flatMap(instStateMap.get(_))
+            if (measuringStates.forall(_ == MonitorStatus.NormalStat))
+              mtNoDataStaeMap.update(mt, MonitorStatus.DataLost)
+            else
+              mtNoDataStaeMap.update(mt, measuringStates.head)
+          }
         }
 
         val rawMtRecords = calculateMinAvgMap(
           monitorTypeOp.nonCalculatedMeasuringList,
-          notActivatedMonitorTypes,
+          mtNoDataStaeMap,
           msStatusMapNoRedundant,
           monitorTypeOp,
           monitorStatusDB)(calibrationMap, current.minusMinutes(1)).toList
