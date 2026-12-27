@@ -2,7 +2,7 @@ package models
 
 import com.github.nscala_time.time.Imports._
 import com.google.inject.assistedinject.Assisted
-import models.Protocol.{ProtocolParam, tcp}
+import models.Protocol.{ProtocolParam, serial, tcp}
 import play.api._
 import play.api.libs.json.{JsError, Json}
 
@@ -55,7 +55,7 @@ object HoribaApsaCollector extends DriverOps {
 
   override def description: String = "HORIBA（APSA-370）"
 
-  override def protocol: List[String] = List(tcp)
+  override def protocol: List[String] = List(tcp, serial)
 
   trait Factory {
     def apply(id: String, protocol: ProtocolParam, param: HoribaConfig): Actor

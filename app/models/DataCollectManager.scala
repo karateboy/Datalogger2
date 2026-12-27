@@ -39,11 +39,14 @@ object DataCollectManager {
                       dailyAvg: Boolean = false)(targetDateTime: DateTime, failedCalibrationMap: Map[String, DateTime]): Seq[MtRecord] = {
     for {
       mt <- mtList if mtStatusMap.contains(mt)
-      statusMap = mtStatusMap(mt)
-      totalSize = statusMap.map {
-        _._2.size
-      }.sum if totalSize != 0
+      statusMap = mtStatusMap(mt) if statusMap.nonEmpty
     } yield {
+      val totalSize = if (dailyAvg)
+        statusMap.map {
+          _._2.size
+        }.sum
+      else
+        60
       val status = {
         val statusOrderList = statusMap.toSeq.sortBy(pair => (-pair._2.length, monitorStatusDB.map(pair._1).priority))
         val mostStatus: (String, ListBuffer[MtRecord]) = statusOrderList.head
@@ -230,11 +233,15 @@ object DataCollectManager {
                dailyAvg: Boolean = false)(targetDateTime: DateTime, failedCalibrationMap: Map[String, DateTime]): Seq[MtRecord] = {
     for {
       mt <- mtList if mtStatusMap.contains(mt)
-      statusMap = mtStatusMap(mt)
-      totalSize = statusMap.map {
-        _._2.size
-      }.sum if totalSize != 0
+      statusMap = mtStatusMap(mt) if statusMap.nonEmpty
     } yield {
+      val totalSize = if (dailyAvg)
+        statusMap.map {
+          _._2.size
+        }.sum
+      else
+        60
+
       val status: String = {
         val statusOrderList = statusMap.toSeq.sortBy(pair => monitorStatusDB.map(pair._1).priority)
         val normalStatusOpt = statusMap.get(MonitorStatus.NormalStat)

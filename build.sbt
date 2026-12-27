@@ -1,5 +1,5 @@
 name := """DataLogger2"""
-val mainVersion = "2.8.255"
+val mainVersion = "2.8.256"
 val distVersion = ""
 version := s"$mainVersion$distVersion"
 

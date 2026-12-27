@@ -193,6 +193,9 @@ abstract class HoribaCollector @Inject()
     case UdpConnected.Connected =>
       logger.debug(s"UDP connected...")
       context become connectionReady(sender())(calibrateRecordStart = false)
+
+    case UdpConnected.Disconnected =>
+      context.stop(self)
   }
 
   private def reqData(connection: ActorRef): Unit = {
@@ -208,7 +211,10 @@ abstract class HoribaCollector @Inject()
 
   import java.net._
 
-  IO(UdpConnected) ! UdpConnected.Connect(self, new InetSocketAddress(protocol.host.get, 53700))
+  if (protocol.protocol == Protocol.serial)
+    context.actorOf(HoribaSerialConnection.props(protocol))
+  else
+    IO(UdpConnected) ! UdpConnected.Connect(self, new InetSocketAddress(protocol.host.get, 53700))
 
   private def reqFlameStatus(connection: ActorRef): Unit = {
     val reqCmd = Array[Byte](0x1, '0', RECEIVE_ID, '0', RECEIVE_ID, '0', '0',
